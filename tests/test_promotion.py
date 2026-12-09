@@ -1,5 +1,7 @@
 """Unit tests for promotion quality gates and retraining rules (pass & fail edge cases)."""
 from ml.promotion import evaluate_promotion, should_retrain
+
+
 def test_promotion_baseline_passes_above_floor():
     ok, reason = evaluate_promotion(candidate_score=0.85, champion_score=None, quality_floor=0.80)
     assert ok is True

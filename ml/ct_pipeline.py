@@ -2,14 +2,24 @@
 import argparse
 import os
 import time
+
 import mlflow
 import mlflow.sklearn
 import pandas as pd
 import requests
 from mlflow.tracking import MlflowClient
-from ml.promotion import PRIMARY_METRIC, QUALITY_FLOOR, MIN_IMPROVEMENT, evaluate_promotion, should_retrain
+
+from ml.promotion import (
+    MIN_IMPROVEMENT,
+    PRIMARY_METRIC,
+    QUALITY_FLOOR,
+    evaluate_promotion,
+    should_retrain,
+)
 from ml.train import evaluate_model, train_and_log
 from ml.validate_data import validate_dataset
+
+
 def refresh_and_verify_live_app(expected_version: str) -> None:
     prod_url = os.getenv("PROD_URL", "").rstrip("/")
     refresh_token = os.getenv("REFRESH_TOKEN", "")
@@ -69,7 +79,7 @@ def main() -> None:
         run_data = client.get_run(mv.run_id).data
         champion_dataset = run_data.tags.get("dataset_version") or run_data.params.get("dataset_version")
         print(f"Current champion: v{champion_version} (dataset={champion_dataset}, {PRIMARY_METRIC}={champion_score:.4f})")
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         print(f"No existing champion for {args.model_name} ({exc}).")
     retrain, retrain_reason = should_retrain(
         champion_score, champion_dataset, args.dataset_version, args.quality_floor
