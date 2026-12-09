@@ -1,0 +1,5 @@
+[core]
+    remote = azurestorage
+['remote "azurestorage"']
+    url = azure://dvc/sentimeter
+    account_name = wut2026
