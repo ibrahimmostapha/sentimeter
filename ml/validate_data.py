@@ -1,7 +1,9 @@
 """Data contract & train/eval separation validator (halts CT on any failure)."""
 import argparse
 import sys
+
 import pandas as pd
+
 REQUIRED_COLS = {"review", "sentiment"}
 VALID_LABELS = {"positive", "negative"}
 def validate_dataset(train_path: str, eval_path: str, min_train: int = 1000, min_eval: int = 1000) -> dict:
@@ -41,6 +43,6 @@ if __name__ == "__main__":
     try:
         summary = validate_dataset(args.train, args.eval)
         print("DATA VALIDATION PASSED:", summary)
-    except Exception as exc:
+    except (ValueError, OSError) as exc:
         print(f"DATA VALIDATION FAILED: {exc}", file=sys.stderr)
         sys.exit(1)
