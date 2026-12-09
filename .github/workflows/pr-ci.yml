@@ -1,0 +1,135 @@
+
+name: PR CI (Lint, Tests, Docker and Smoke Test)
+
+on:
+  pull_request:
+    branches: [dev, staging, main]
+
+jobs:
+  pr-ci:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Python dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r ml_service/requirements.txt -r ml/requirements-ml.txt pytest httpx ruff
+
+      - name: Lint Python code
+        run: ruff check ml ml_service tests
+
+      - name: Run Python tests
+        run: PYTHONPATH=. pytest -v
+
+      - name: Test Node.js backend
+        working-directory: backend
+        run: |
+          npm ci
+          npm test
+
+      - name: Build React frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build Docker image
+        run: docker build -t sentimeter:ci-${{ github.sha }} .
+
+      - name: Create controlled MLflow test registry
+        run: |
+          python - <<'PY'
+          import mlflow
+          from sklearn.pipeline import make_pipeline
+          from sklearn.feature_extraction.text import CountVectorizer, TfidfTransformer
+          from sklearn.linear_model import LogisticRegression
+          from mlflow.tracking import MlflowClient
+
+          mlflow.set_tracking_uri("sqlite:////tmp/ci_registry.db")
+          mlflow.set_registry_uri("sqlite:////tmp/ci_registry.db")
+          mlflow.set_experiment("ci-test")
+
+          X = [
+              "amazing movie loved it",
+              "fantastic acting great film",
+              "wonderful brilliant movie",
+              "terrible boring waste of time",
+              "awful plot worst movie",
+              "horrible acting bad film"
+          ]
+
+          y = [
+              "positive", "positive", "positive",
+              "negative", "negative", "negative"
+          ]
+
+          pipe = make_pipeline(
+              CountVectorizer(),
+              TfidfTransformer(),
+              LogisticRegression(max_iter=700)
+          )
+
+          pipe.fit(X, y)
+
+          with mlflow.start_run():
+              info = mlflow.sklearn.log_model(
+                  pipe,
+                  artifact_path="model",
+                  registered_model_name="sentimeter-model"
+              )
+
+          MlflowClient().set_registered_model_alias(
+              "sentimeter-model",
+              "champion",
+              info.registered_model_version
+          )
+          PY
+
+      - name: Run container smoke test
+        run: |
+          docker run -d --name sentimeter-smoke \
+            -p 3000:3000 \
+            -v /tmp/ci_registry.db:/tmp/ci_registry.db \
+            -v "$PWD/mlruns:$PWD/mlruns" \
+            -e MLFLOW_TRACKING_URI=sqlite:////tmp/ci_registry.db \
+            -e MLFLOW_REGISTRY_URI=sqlite:////tmp/ci_registry.db \
+            -e MODEL_NAME=sentimeter-model \
+            -e MODEL_ALIAS=champion \
+            -e REFRESH_TOKEN=ci-test-token \
+            sentimeter:ci-${{ github.sha }}
+
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:3000/api/ready; then
+              break
+            fi
+            sleep 2
+          done
+
+          curl -sf http://localhost:3000/api/ready
+
+          curl -sf http://localhost:3000/api/model-info | \
+            jq -e '(.model_version | tostring) == "1"'
+
+          curl -sf -X POST http://localhost:3000/api/predict \
+            -H "Content-Type: application/json" \
+            -d '{"text":"wonderful brilliant movie"}' | \
+            jq -e '.sentiment == "positive"'
+
+      - name: Container logs and cleanup
+        if: always()
+        run: |
+          docker logs sentimeter-smoke || true
+          docker rm -f sentimeter-smoke || true
