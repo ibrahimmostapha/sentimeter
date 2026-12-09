@@ -1,14 +1,14 @@
 """Retraining rule and promotion quality gates (primary metric: f1_macro, HIGHER IS BETTER)."""
-from typing import Optional, Tuple
+
 PRIMARY_METRIC = "f1_macro"  # Higher is better
 QUALITY_FLOOR = 0.80         # Minimum acceptable macro F1 on held-out eval split
 MIN_IMPROVEMENT = 0.005      # Candidate must beat champion by at least +0.5% macro F1
 def should_retrain(
-    champion_score: Optional[float],
-    champion_dataset_version: Optional[str],
+    champion_score: float | None,
+    champion_dataset_version: str | None,
     target_dataset_version: str,
     quality_floor: float = QUALITY_FLOOR,
-) -> Tuple[bool, str]:
+) -> tuple[bool, str]:
     if champion_score is None:
         return True, "No existing champion found: training initial baseline."
     if champion_score < quality_floor:
@@ -22,10 +22,10 @@ def should_retrain(
     return False, f"Champion already trained on {target_dataset_version} and above floor."
 def evaluate_promotion(
     candidate_score: float,
-    champion_score: Optional[float],
+    champion_score: float | None,
     quality_floor: float = QUALITY_FLOOR,
     min_improvement: float = MIN_IMPROVEMENT,
-) -> Tuple[bool, str]:
+) -> tuple[bool, str]:
     if candidate_score < quality_floor:
         return False, (
             f"REJECTED: candidate {PRIMARY_METRIC}={candidate_score:.4f} "

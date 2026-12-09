@@ -2,8 +2,11 @@
 import argparse
 import os
 import time
+
 import requests
 from mlflow.tracking import MlflowClient
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--target-version", required=True, help="Previously approved MLflow version number")

@@ -4,7 +4,9 @@ import os
 import subprocess
 import tempfile
 from pathlib import Path
+
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import mlflow
@@ -24,10 +26,11 @@ from sklearn.metrics import (
 )
 from sklearn.pipeline import make_pipeline
 
+
 def get_git_sha() -> str:
     try:
         return subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-    except Exception:
+    except (subprocess.SubprocessError, OSError):
         return os.getenv("GITHUB_SHA", "unknown")
 def get_dvc_md5(dvc_file: str) -> str:
     path = Path(dvc_file)
