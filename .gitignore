@@ -1,5 +1,4 @@
-
-# Python and virtual environments
+# Python & virtual envs
 __pycache__/
 *.py[cod]
 .venv/
@@ -7,17 +6,16 @@ venv/
 .pytest_cache/
 .ruff_cache/
 
-# Node and React
+# Node & React build
 node_modules/
 frontend/dist/
 
-# Raw datasets
+# Raw data & local MLflow / DVC secrets (NEVER commit!)
 data/*.csv
-
-# MLflow and DVC
 mlruns/
 .dvc/config.local
 .dvc/tmp/
+.dvc/cache/
 
 # Secrets
 .env
