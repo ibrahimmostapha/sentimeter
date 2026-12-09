@@ -1,0 +1,67 @@
+
+name: Staging Release Candidate Validation
+
+on:
+  push:
+    branches: [staging]
+
+jobs:
+  validate-staging:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build staging image
+        run: docker build -t sentimeter:staging-${{ github.sha }} .
+
+      - name: Run staging container
+        env:
+          MLFLOW_TRACKING_URI: ${{ secrets.MLFLOW_TRACKING_URI }}
+          MLFLOW_TRACKING_USERNAME: ${{ secrets.MLFLOW_TRACKING_USERNAME }}
+          MLFLOW_TRACKING_PASSWORD: ${{ secrets.MLFLOW_TRACKING_PASSWORD }}
+          REFRESH_TOKEN: ${{ secrets.REFRESH_TOKEN }}
+        run: |
+          docker run -d --name sentimeter-staging \
+            -p 3000:3000 \
+            -e MLFLOW_TRACKING_URI \
+            -e MLFLOW_TRACKING_USERNAME \
+            -e MLFLOW_TRACKING_PASSWORD \
+            -e REFRESH_TOKEN \
+            -e MODEL_NAME=sentimeter-model \
+            -e MODEL_ALIAS=champion \
+            sentimeter:staging-${{ github.sha }}
+
+      - name: Wait for readiness
+        run: |
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:3000/api/ready; then
+              break
+            fi
+            sleep 3
+          done
+
+          curl -sf http://localhost:3000/api/ready
+
+      - name: Validate application
+        run: |
+          curl -sf http://localhost:3000/ | grep -qi "sentimeter"
+
+          curl -sf http://localhost:3000/api/model-info
+
+          curl -sf -X POST http://localhost:3000/api/predict \
+            -H "Content-Type: application/json" \
+            -d '{"text":"An extraordinary masterpiece with great acting."}' | \
+            jq -e '.sentiment == "positive"'
+
+          curl -sf -X POST http://localhost:3000/api/predict \
+            -H "Content-Type: application/json" \
+            -d '{"text":"Horrible script, terrible acting, total waste of time."}' | \
+            jq -e '.sentiment == "negative"'
+
+      - name: Container logs and cleanup
+        if: always()
+        run: |
+          docker logs sentimeter-staging || true
+          docker rm -f sentimeter-staging || true
