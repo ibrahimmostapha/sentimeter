@@ -1,0 +1,26 @@
+
+# Python and virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Node and React
+node_modules/
+frontend/dist/
+
+# Raw datasets
+data/*.csv
+
+# MLflow and DVC
+mlruns/
+.dvc/config.local
+.dvc/tmp/
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.local
