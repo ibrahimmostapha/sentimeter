@@ -1,0 +1,88 @@
+name: Continuous Training (CT)
+
+on:
+  workflow_dispatch:
+    inputs:
+      dataset_version:
+        description: "Dataset Git tag to pull from DVC Azure Blob"
+        required: true
+        type: choice
+        options:
+          - data-v1
+          - data-v2
+      model_name:
+        description: "Target MLflow Registry model name (use sentimeter-model-staging for controlled tests)"
+        required: false
+        default: "sentimeter-model"
+        type: string
+      min_improvement:
+        description: "Minimum macro-F1 improvement over champion"
+        required: false
+        default: "0.005"
+        type: string
+      max_features:
+        description: "Optional CountVectorizer max_features (leave empty for full vocab; e.g. 50 for weak test)"
+        required: false
+        default: ""
+        type: string
+      force_retrain:
+        description: "Force retraining even if champion already used this dataset version"
+        required: false
+        default: false
+        type: boolean
+      skip_live_refresh:
+        description: "Set true ONLY for the very first v1 run before production is deployed"
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  continuous-training:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository with all Git tags
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install ML & DVC dependencies
+        run: pip install --upgrade pip && pip install -r ml/requirements-ml.txt
+
+      - name: Checkout selected DVC pointers & pull snapshot from Azure Blob Storage
+        env:
+          AZURE_SAS_TOKEN: ${{ secrets.AZURE_SAS_TOKEN }}
+        run: |
+          git checkout "${{ inputs.dataset_version }}" -- data/train.csv.dvc data/eval.csv.dvc
+          dvc remote modify --local azurestorage sas_token "$AZURE_SAS_TOKEN"
+          dvc pull
+          ls -lh data/
+
+      - name: Run CT Pipeline (Validate -> Evaluate -> Train -> Gate -> Promote & Verify)
+        env:
+          PYTHONPATH: "."
+          MLFLOW_TRACKING_URI: ${{ secrets.MLFLOW_TRACKING_URI }}
+          MLFLOW_TRACKING_USERNAME: ${{ secrets.MLFLOW_TRACKING_USERNAME }}
+          MLFLOW_TRACKING_PASSWORD: ${{ secrets.MLFLOW_TRACKING_PASSWORD }}
+          PROD_URL: ${{ secrets.PROD_URL }}
+          REFRESH_TOKEN: ${{ secrets.REFRESH_TOKEN }}
+        run: |
+          EXTRA_ARGS=""
+          if [ -n "${{ inputs.max_features }}" ]; then
+            EXTRA_ARGS="$EXTRA_ARGS --max-features ${{ inputs.max_features }}"
+          fi
+          if [ "${{ inputs.force_retrain }}" = "true" ]; then
+            EXTRA_ARGS="$EXTRA_ARGS --force-retrain"
+          fi
+          if [ "${{ inputs.skip_live_refresh }}" = "true" ]; then
+            EXTRA_ARGS="$EXTRA_ARGS --skip-refresh"
+          fi
+          python -m ml.ct_pipeline \
+            --dataset-version "${{ inputs.dataset_version }}" \
+            --model-name "${{ inputs.model_name }}" \
+            --min-improvement "${{ inputs.min_improvement }}" \
+            $EXTRA_ARGS
