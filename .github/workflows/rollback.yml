@@ -1,0 +1,35 @@
+name: Model Rollback
+on:
+  workflow_dispatch:
+    inputs:
+      target_version:
+        description: "Previously approved MLflow model version number (e.g. 1)"
+        required: true
+        type: string
+      model_name:
+        description: "Target MLflow Registry model name"
+        required: false
+        default: "sentimeter-model"
+        type: string
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install MLflow & requests
+        run: pip install mlflow-skinny==2.17.2 requests
+      - name: Switch @champion alias, refresh live app & verify prediction
+        env:
+          PYTHONPATH: "."
+          MLFLOW_TRACKING_URI: ${{ secrets.MLFLOW_TRACKING_URI }}
+          MLFLOW_TRACKING_USERNAME: ${{ secrets.MLFLOW_TRACKING_USERNAME }}
+          MLFLOW_TRACKING_PASSWORD: ${{ secrets.MLFLOW_TRACKING_PASSWORD }}
+          PROD_URL: ${{ secrets.PROD_URL }}
+          REFRESH_TOKEN: ${{ secrets.REFRESH_TOKEN }}
+        run: |
+          python -m ml.rollback \
+            --target-version "${{ inputs.target_version }}" \
+            --model-name "${{ inputs.model_name }}"
