@@ -13,6 +13,6 @@
 
 | Run | Dataset | Registry Version | `f1_macro` | `accuracy` | Decision |
 |---|---|---|---|---|---|
-| Baseline (`v1`) | `data-v1` (10k) | `v1` | `~0.86` | `~0.86` | Promoted (initial `@champion`) |
-| Retrain (`v2`) | `data-v2` (39.5k) | `v2` | `~0.90` | `~0.90` | Promoted (`+0.04 >= +0.005`, new `@champion`) |
-| Controlled Reject | `data-v2` (`max_features=50`) | Not promoted | `~0.68` | `~0.68` | Retained existing `@champion` (below floor/delta) |
+| Baseline (`v1`) | `data-v1` (10k) | `v1` | `~0.8662` | `~0.8664` | Promoted (initial `@champion`) |
+| Retrain (`v2`) | `data-v2` (39.5k) | `v2` | `~0.8923` | `~0.8924` | Promoted (`+0.04 >= +0.005`, new `@champion`) |
+| Controlled Reject | `data-v2` (`max_features=50`) | Not promoted | `~0.6522` | `~0.0.6523` | Retained existing `@champion` (below floor/delta) |
